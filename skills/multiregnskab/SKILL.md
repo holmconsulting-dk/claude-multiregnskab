@@ -152,9 +152,111 @@ mr products product-types --company <xid>
 ```
 mr bank accounts --company <xid>
 mr bank balances --company <xid>
-mr bank postings --company <xid> --account <xid>
-mr bank postings --company <xid> --account <xid> --from 2026-01-01 --to 2026-03-31
+mr bank postings --company <xid> --account <xid> --verbose
+mr bank postings --company <xid> --account <xid> --from 2026-01-01 --to 2026-03-31 --verbose
 ```
+
+Always pass `--verbose` when listing postings — it adds the posting ID column, which is required for the `mr registrations create --from-bank-posting <xid>` flow below.
+
+## Registrations (bookkeeping)
+
+Create suggested bookkeeping registrations, optionally with a receipt attached. Every registration created this way is a *suggestion* — the user must accept it in the Multi-Regnskab web UI before it is posted to the ledger.
+
+```
+mr registrations upload-file --company <xid> --file <path>
+mr registrations create --company <xid> --lines /tmp/mr-lines.json [options]
+```
+
+### Registering a bank posting (the primary flow)
+
+When the user says something like "register bank posting #987001 with the attached receipt", follow this sequence:
+
+1. **Identify the posting.** If you already listed postings recently, reuse the row for `xid`, `bankDate`, `bankText`, `bankAmount`. Otherwise run `mr bank postings --company <xid> --account <xid> --from <date> --to <date> --verbose` and locate it.
+
+2. **Investigate the receipt first (before asking the user).** If the user attached or referenced a receipt file (PDF, image), use the **Read tool** on that file to extract as much as you can:
+   - **Date** — cross-check against the bank posting's `bankDate`. Flag mismatches to the user.
+   - **Total amount** — cross-check against `bankAmount`. Flag mismatches.
+   - **Merchant / description** — use it to *suggest* an offset account (e.g. "Uber" → taxi/transport; "Circle K" → fuel; "Hotel X" → travel/accommodation). Present as a suggestion, not a decision.
+   - **VAT breakdown** — Danish receipts usually show `moms` explicitly. If VAT is broken out, suggest `DKI25` (or the applicable rate). If no VAT line is shown, suggest no VAT code. Confirm with the user.
+
+   Present findings and suggestions concisely, then ask the user only for what you couldn't determine or need to confirm. Don't ask questions you could answer yourself from the receipt.
+
+3. **Gather any still-missing account numbers.** The API has no endpoint mapping bank account xid → finance account number, and no chart-of-accounts endpoint at all. You must ask the user for anything you couldn't infer from the receipt:
+   - **The finance account number for the bank account itself** (e.g. `5820` or whatever their kontoplan uses). If they've told you before in this session, reuse it and confirm rather than asking again.
+   - **The offset finance account(s)** — where the money goes to or comes from (e.g. `3620` travel, `3630` taxi, `1310` sales). If the user specifies multiple, ask for the split amounts (unless the receipt makes it obvious).
+   - **VAT code if applicable** (e.g. `DKI25` for Danish input VAT 25%, `DKU25` for output VAT 25%, `DKI0` for no VAT). Skip if the account has no VAT.
+
+4. **Determine amounts.** The bank posting's `bankAmount` is the source of truth (the receipt total should agree — see step 2). If the user hasn't told you the split, ask. Lines must sum to zero:
+   - Bank line: `amount` = `bankAmount` verbatim (Danish format: `-100,00`)
+   - Offset lines: sum to the *negation* of `bankAmount`
+   Do the arithmetic yourself; the CLI will reject an amount mismatch on the bank line.
+
+5. **Attached receipt for upload.** Use `--attach-file <path>` with the same file you Read in step 2. If the user only mentioned a receipt without a clear path, ask for the absolute path — `mr` reads the file directly from disk. Max 3 attachments per registration. Skip this flag if there is no receipt.
+
+### Bank line caveat
+
+When you use `--from-bank-posting <xid> --bank-account <xid>`, the CLI validates that at least one line in `lines.json` has an amount matching the posting's `bankAmount`. That line represents the bank side of the entry, and its `accountNumber` should be the finance account number tied to that bank account (the one from step 3).
+
+**The CLI cannot verify that `accountNumber` actually corresponds to the `--bank-account <xid>` you passed** — that mapping isn't exposed by the API. If you use the wrong account number for the bank line, the registration will still be created and the user will only catch the mistake on accept. Double-check with the user when in doubt.
+
+6. **Write `/tmp/mr-lines.json`** — same rules as invoices:
+   1. Use the **Read tool** to read `/tmp/mr-lines.json` first (ignore any error).
+   2. Use the **Write tool** (NOT Bash, NOT heredoc) to write the JSON.
+   3. Run the `mr registrations create` command via Bash as a separate step.
+
+7. **Create the registration** with the bank-posting shortcut so date and description are pulled from the posting and the amount match is validated:
+
+```
+mr registrations create \
+  --company <xid> \
+  --from-bank-posting <postingXid> \
+  --bank-account <bankAccountXid> \
+  --lines /tmp/mr-lines.json \
+  --attach-file <receipt-path>
+```
+
+8. **Tell the user** the registration was created as a *suggestion* and must be accepted in the Multi-Regnskab web UI to actually book it.
+
+### Line file format
+
+```json
+[
+  { "accountNumber": "5820", "amount": "-100,00" },
+  { "accountNumber": "3620", "vatCode": "DKI25", "amount": "45,00" },
+  { "accountNumber": "3630", "vatCode": "DKI25", "amount": "55,00" }
+]
+```
+
+- `accountNumber`: string, required
+- `amount`: string, required. Negative = credit (money out of an account), positive = debit (money into an account). Danish format (`-1.250,00`) and international (`-1250.00`) both accepted.
+- `vatCode`: string, optional. Only include when the account uses VAT.
+
+### Manual registration without a bank posting
+
+```
+mr registrations create \
+  --company <xid> \
+  --date 2026-03-07 \
+  --description "Office supplies cash purchase" \
+  --lines /tmp/mr-lines.json \
+  --attach-file /path/to/receipt.pdf
+```
+
+`--date` and `--description` are only required when `--from-bank-posting` is not used.
+
+### Two-step upload (for reusing a receipt across multiple registrations)
+
+```
+mr registrations upload-file --company <xid> --file /path/to/receipt.pdf
+# -> returns a file ID, e.g. 55501
+mr registrations create --company <xid> --lines /tmp/mr-lines.json --file 55501 \
+  --date 2026-03-07 --description "..."
+```
+
+### Optional flags
+
+- `--supplier <xid>` / `--customer <xid>` — associate the registration with a supplier or customer
+- `--file <xid>` — attach an already-uploaded file (repeatable; combined cap with `--attach-file` is 3)
 
 ## General guidance
 
