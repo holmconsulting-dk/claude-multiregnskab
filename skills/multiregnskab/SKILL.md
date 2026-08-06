@@ -204,10 +204,10 @@ When you use `--from-bank-posting <xid> --bank-account <xid>`, the CLI validates
    2. Use the **Write tool** (NOT Bash, NOT heredoc) to write the JSON.
    3. Run the `mr registrations create` command via Bash as a separate step.
 
-7. **Create the registration** with the bank-posting shortcut so date and description are pulled from the posting and the amount match is validated:
+7. **Create the registration** with the bank-posting shortcut so date and description are pulled from the posting and the amount match is validated. **Always pass `--verbose`** so any API rejection surfaces with full detail (older `mr` versions gated errors behind this flag):
 
 ```
-mr registrations create \
+mr --verbose registrations create \
   --company <xid> \
   --from-bank-posting <postingXid> \
   --bank-account <bankAccountXid> \
@@ -216,6 +216,19 @@ mr registrations create \
 ```
 
 8. **Tell the user** the registration was created as a *suggestion* and must be accepted in the Multi-Regnskab web UI to actually book it.
+
+### When `mr registrations create` fails
+
+If the command exits non-zero — **stop immediately**. Do not retry with different flag combinations. The API has no `list` or `delete` endpoint for suggested registrations, so every additional attempt that succeeds creates another duplicate the user then has to clean up in the webapp.
+
+Correct response on failure:
+1. Show the user the **exact command that failed** and the **exact error output** (HTTP status and server response body from `--verbose`).
+2. Ask which of the following they want:
+   - Fix the input (wrong account number, wrong amount, wrong VAT code, etc.) and re-run — do not modify the flags Claude used unless the error clearly points at one of them.
+   - Skip the receipt attachment temporarily (try again with `--attach-file` removed) to isolate whether the file upload is the problem.
+   - Give up for now and register manually in the Multi-Regnskab webapp.
+
+If `--attach-file` uploaded a file and then the create failed, newer `mr` versions automatically delete the orphaned upload. Older versions leave it in the archive — mention this to the user so they can clean up if needed.
 
 ### Line file format
 
@@ -234,7 +247,7 @@ mr registrations create \
 ### Manual registration without a bank posting
 
 ```
-mr registrations create \
+mr --verbose registrations create \
   --company <xid> \
   --date 2026-03-07 \
   --description "Office supplies cash purchase" \
@@ -249,7 +262,7 @@ mr registrations create \
 ```
 mr registrations upload-file --company <xid> --file /path/to/receipt.pdf
 # -> returns a file ID, e.g. 55501
-mr registrations create --company <xid> --lines /tmp/mr-lines.json --file 55501 \
+mr --verbose registrations create --company <xid> --lines /tmp/mr-lines.json --file 55501 \
   --date 2026-03-07 --description "..."
 ```
 
