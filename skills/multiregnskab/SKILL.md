@@ -152,8 +152,8 @@ mr products product-types --company <xid>
 ```
 mr bank accounts --company <xid>
 mr bank balances --company <xid>
-mr bank postings --company <xid> --account <xid> --verbose
-mr bank postings --company <xid> --account <xid> --from 2026-01-01 --to 2026-03-31 --verbose
+mr --verbose bank postings --company <xid> --account <xid>
+mr --verbose bank postings --company <xid> --account <xid> --from 2026-01-01 --to 2026-03-31
 ```
 
 Always pass `--verbose` when listing postings — it adds the posting ID column, which is required for the `mr registrations create --from-bank-posting <xid>` flow below.
@@ -171,7 +171,7 @@ mr registrations create --company <xid> --lines /tmp/mr-lines.json [options]
 
 When the user says something like "register bank posting #987001 with the attached receipt", follow this sequence:
 
-1. **Identify the posting.** If you already listed postings recently, reuse the row for `xid`, `bankDate`, `bankText`, `bankAmount`. Otherwise run `mr bank postings --company <xid> --account <xid> --from <date> --to <date> --verbose` and locate it.
+1. **Identify the posting.** If you already listed postings recently, reuse the row for `xid`, `bankDate`, `bankText`, `bankAmount`. Otherwise run `mr --verbose bank postings --company <xid> --account <xid> --from <date> --to <date>` and locate it.
 
 2. **Investigate the receipt first (before asking the user).** If the user attached or referenced a receipt file (PDF, image), use the **Read tool** on that file to extract as much as you can:
    - **Date** — cross-check against the bank posting's `bankDate`. Flag mismatches to the user.
