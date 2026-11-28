@@ -27,7 +27,8 @@ When you are unsure about available options or correct usage for any area or sub
 - `mr user show` — show current logged-in user
 - `mr user logout`
 
-`mr user login` is interactive and **cannot be run by Claude** — it requires the user to type their password directly in the terminal. If a command fails with an auth error:
+`mr user login` is interactive and **cannot be run by Claude** — it requires the user to type their password directly in the terminal. If the account has multi-factor authentication, it also asks for a verification code (for example from an SMS) after the password. If a command fails with an auth error:
+
 1. Run `find ~/.claude/plugins/cache -name "mr" -type f 2>/dev/null | head -1` via Bash to get the full path to the binary
 2. Tell the user to open a new terminal window and run `<full-path> user login` with the actual path substituted — never just say `mr user login` as `mr` is not in PATH outside a Claude session
 3. Tell the user to return to this session once logged in
@@ -70,6 +71,14 @@ Key notes:
 - `--payment-terms` (optional): `RUNNING_MONTH` | `NET` | `NET_CASH` | `ALREADY_PAID` — when provided, use `--payment-days <n>` to set the actual number of days
 - For business customers, add `--cvr <number>` with the CVR number
 - Electronic invoicing requires all three together: `--einvoice`, `--einvoice-type`, and `--einvoice-address`
+
+### Check customer data before creating
+
+```
+mr customers test --company <xid> --name "Acme ApS" --cvr 12345678
+```
+
+This creates nothing. It returns the server's suggestions (for example an address found from the CVR number) as JSON. Use it to fill in address fields for a business customer before `mr customers create`. Only the fields the server has suggestions for are returned. Always show the suggestions to the user and ask them to confirm before you use them.
 
 ## Invoices
 
@@ -122,6 +131,7 @@ Lines file (`/tmp/mr-lines.json`):
 Rules:
 - Always use `productTypeXid` — never `productXid` alone
 - `amount` is always required, even when `priceEach × numberOfUnits` equals it
+- With `discountPct`, `amount` is the line amount after discount: `numberOfUnits × priceEach`, reduced by the percentage. `priceEach` stays the price before discount
 - `productTypeXid` is a number, not a string
 - Use `--lines-have-number-and-price` when lines have quantity and unit price to show those columns on the printed invoice
 
@@ -132,9 +142,19 @@ Rules:
 
 Never combine the file write and the mr command into a single Bash call. Never use a different filename.
 
-Optional line fields: `lineNote`, `numberOfUnits`, `unitOfMeasureCode`, `priceEach`.
+Optional line fields: `lineNote`, `numberOfUnits`, `unitOfMeasureCode`, `priceEach`, `discountPct` (a percentage as a string, for example `"10"` or `"3,15"`).
 
 Other flags: `--credit-note`, `--offer`, `--reverse-charge`, `--lines-have-product-id`.
+
+### Attaching a file to an invoice
+
+`mr invoices create` prints the invoice ID. To attach a file (for example a PDF or an image) to that invoice:
+
+```
+mr invoices attach-file --company <xid> --invoice <xid> --file /path/to/file.pdf
+```
+
+This works only while the invoice is a draft, which is always the case right after creation. The content type comes from the file extension.
 
 ## Products
 
@@ -181,10 +201,10 @@ When the user says something like "register bank posting #987001 with the attach
 
    Present findings and suggestions concisely, then ask the user only for what you couldn't determine or need to confirm. Don't ask questions you could answer yourself from the receipt.
 
-3. **Gather any still-missing account numbers.** The API has no endpoint mapping bank account xid → finance account number, and no chart-of-accounts endpoint at all. You must ask the user for anything you couldn't infer from the receipt:
+3. **Gather any still-missing account numbers.** The API has no endpoint mapping bank account xid → finance account number, so you must ask the user for the bank account's number. For offset accounts, look in the chart of accounts with `mr accounts list --company <xid> --search <text>` (see "Chart of accounts" below) and suggest matching accounts. Ask the user for anything you couldn't infer from the receipt:
    - **The finance account number for the bank account itself** (e.g. `5820` or whatever their kontoplan uses). If they've told you before in this session, reuse it and confirm rather than asking again.
    - **The offset finance account(s)** — where the money goes to or comes from (e.g. `3620` travel, `3630` taxi, `1310` sales). If the user specifies multiple, ask for the split amounts (unless the receipt makes it obvious).
-   - **VAT code if applicable** (e.g. `DKI25` for Danish input VAT 25%, `DKU25` for output VAT 25%, `DKI0` for no VAT). Skip if the account has no VAT.
+   - **VAT code if applicable** (e.g. `DKI25` for Danish input VAT 25%, `DKU25` for output VAT 25%, `DKI0` for no VAT). `mr accounts list` shows the default VAT code of each account — use it as the suggestion. Skip if the account has no VAT.
 
 4. **Determine amounts.** The bank posting's `bankAmount` is the source of truth (the receipt total should agree — see step 2). If the user hasn't told you the split, ask. Lines must sum to zero:
    - Bank line: `amount` = `bankAmount` verbatim (Danish format: `-100,00`)
@@ -219,7 +239,7 @@ mr --verbose registrations create \
 
 ### When `mr registrations create` fails
 
-If the command exits non-zero — **stop immediately**. Do not retry with different flag combinations. The API has no `list` or `delete` endpoint for suggested registrations, so every additional attempt that succeeds creates another duplicate the user then has to clean up in the webapp.
+If the command exits non-zero — **stop immediately**. Do not retry with different flag combinations. The API has no `list` or `delete` endpoint for *suggested* registrations (`mr registrations list` shows booked registrations only), so every additional attempt that succeeds creates another duplicate the user then has to clean up in the webapp.
 
 Correct response on failure:
 1. Show the user the **exact command that failed** and the **exact error output** (HTTP status and server response body from `--verbose`).
@@ -270,6 +290,35 @@ mr --verbose registrations create --company <xid> --lines /tmp/mr-lines.json --f
 
 - `--supplier <xid>` / `--customer <xid>` — associate the registration with a supplier or customer
 - `--file <xid>` — attach an already-uploaded file (repeatable; combined cap with `--attach-file` is 3)
+
+## Chart of accounts
+
+```
+mr accounts list --company <xid>
+mr accounts list --company <xid> --search "husleje"
+```
+
+Lists the finance accounts (kontoplan): account number, name, default VAT code, group, and placement (`RESULTS`, `ASSETS`, `LIABILITIES`, `DISTRIBUTIONS`). `--search` filters on account number, name, or group name. Use the account number as `accountNumber` in registration lines. There is still no command to list all VAT codes.
+
+## Fiscal years and booked registrations
+
+```
+mr fiscal-years list --company <xid>
+mr registrations list --company <xid> --fiscal-year <xid>
+mr registrations list --company <xid> --fiscal-year <xid> --json
+```
+
+`mr fiscal-years list` shows the fiscal years, latest first, with ID, start date, end date, and whether the year is closed. The ID is the `--fiscal-year` value. `mr registrations list` shows all **booked** bookkeeping for that year: registration number (bilagsnummer), description, attached files, and the debit/credit lines. Positive amounts are debit, negative are credit. Pending suggestions are not included. For a large year, use `--json` and filter the output instead of reading the full listing.
+
+Use these commands to answer questions such as "what did we book on account 3020 this year?". Show the user the lines you found. Do not guess.
+
+## Sales (BETA)
+
+```
+mr sales list --company <xid>
+```
+
+Lists sales. In the current API this means created MobilePay QR-codes (type `MOBILEPAY_QRCODE`). The API marks this feature as BETA, so its behavior can change.
 
 ## General guidance
 
