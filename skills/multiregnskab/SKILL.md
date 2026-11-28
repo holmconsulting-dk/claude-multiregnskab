@@ -308,9 +308,26 @@ mr registrations list --company <xid> --fiscal-year <xid>
 mr registrations list --company <xid> --fiscal-year <xid> --json
 ```
 
-`mr fiscal-years list` shows the fiscal years, latest first, with ID, start date, end date, and whether the year is closed. The ID is the `--fiscal-year` value. `mr registrations list` shows all **booked** bookkeeping for that year: registration number (bilagsnummer), description, attached files, and the debit/credit lines. Positive amounts are debit, negative are credit. Pending suggestions are not included. For a large year, use `--json` and filter the output instead of reading the full listing.
+`mr fiscal-years list` shows the fiscal years, latest first, with ID, start date, end date, and whether the year is closed. The ID is the `--fiscal-year` value. `mr registrations list` shows all **booked** bookkeeping for that year: registration number (bilagsnummer), description, attached file IDs (shown as `[files: ...]`), and the debit/credit lines. Positive amounts are debit, negative are credit. Pending suggestions are not included. For a large year, use `--json` and filter the output instead of reading the full listing.
 
 Use these commands to answer questions such as "what did we book on account 3020 this year?". Show the user the lines you found. Do not guess.
+
+## Document archive
+
+```
+mr archive list --company <xid>
+mr archive list --company <xid> --max 20 --folder <xid>
+mr archive get --company <xid> --file <xid>
+mr archive get --company <xid> --file <xid> --out /tmp/mr-receipt.pdf
+mr archive update --company <xid> --file <xid> --name "Bakery receipt" --date 2026-03-07 --comment "Checked"
+mr archive delete --company <xid> --file <xid>
+```
+
+- `mr archive list` shows ID, date, name, and last update time. When more files exist, it prints a `--token` value. Pass it to the next call to get the next page.
+- `mr archive get` without `--out` shows metadata, comments, and text content only. It does not download the file. With `--out`, it saves the file.
+- To read a receipt of a booking: take the file ID from `[files: ...]` in `mr registrations list`, run `mr archive get ... --out /tmp/mr-receipt.<ext>` (use the extension of the file name), then use the **Read tool** on that path. Always save under `/tmp/`.
+- `mr archive update` needs at least one of `--name`, `--date`, `--comment`. A comment is added. It does not replace earlier comments. The file content cannot change.
+- `mr archive delete` cannot be undone. **Ask the user to confirm the file ID and name before you run it.** The server refuses (HTTP 409) when a registration uses the file. Do not try to work around this. Tell the user.
 
 ## Sales (BETA)
 
