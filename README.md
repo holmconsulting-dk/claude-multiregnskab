@@ -44,6 +44,16 @@ Then describe what you want in plain language — in Danish or English. Examples
 
 ## Updating
 
+Auto-update is off by default for this marketplace. Turn it on once:
+
+1. In a Claude Code session, run `/plugin`.
+2. Go to the **Marketplaces** tab and select `holmconsulting-dk-claude-multiregnskab`.
+3. Select **Turn on auto-update**.
+
+With auto-update on, Claude Code checks for a new version after the first message of a session (with a delay of up to ten minutes). When it updates the plugin, it shows `Plugin updated: multiregnskab · Run /reload-plugins to apply`. Run `/reload-plugins` or start a new session. The new `mr` binary is downloaded at the next session start.
+
+To update manually instead:
+
 ```bash
 claude plugin marketplace update holmconsulting-dk-claude-multiregnskab
 claude plugin update multiregnskab@holmconsulting-dk-claude-multiregnskab

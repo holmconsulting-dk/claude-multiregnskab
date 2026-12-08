@@ -5,13 +5,13 @@ BIN_DIR="${CLAUDE_PLUGIN_ROOT}/bin"
 TARGET="${BIN_DIR}/mr"
 REPO="holmconsulting-dk/cli-multiregnskab"
 VERSION="v1.4.0"
-EXPECTED="${VERSION#v}"  # strip leading 'v' — mr --version outputs e.g. "0.0.3-test"
+EXPECTED="${VERSION#v}"  # compare without a leading 'v'; release builds print e.g. "v1.4.0"
 
 NEEDS_DOWNLOAD=true
 
 if [ -x "$TARGET" ]; then
   INSTALLED=$("$TARGET" --version 2>/dev/null || echo "")
-  if [ "$INSTALLED" = "$EXPECTED" ]; then
+  if [ "${INSTALLED#v}" = "$EXPECTED" ]; then
     NEEDS_DOWNLOAD=false
   else
     echo "multiregnskab: version mismatch (installed: ${INSTALLED:-unknown}, expected: ${EXPECTED}), updating..."
