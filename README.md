@@ -78,6 +78,8 @@ claude --plugin-dir /path/to/claude-multiregnskab
 
 Changes to skills and scripts take effect on the next session start — restart Claude Code after making changes.
 
+To test install, update and the `mr` download, see [TESTING.md](TESTING.md).
+
 ## License
 
 [AGPL-3.0](LICENSE)
