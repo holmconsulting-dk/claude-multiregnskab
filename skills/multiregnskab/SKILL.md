@@ -204,7 +204,7 @@ When the user says something like "register bank posting #987001 with the attach
 3. **Gather any still-missing account numbers.** The API has no endpoint mapping bank account xid → finance account number, so you must ask the user for the bank account's number. For offset accounts, look in the chart of accounts with `mr accounts list --company <xid> --search <text>` (see "Chart of accounts" below) and suggest matching accounts. Ask the user for anything you couldn't infer from the receipt:
    - **The finance account number for the bank account itself** (e.g. `5820` or whatever their kontoplan uses). If they've told you before in this session, reuse it and confirm rather than asking again.
    - **The offset finance account(s)** — where the money goes to or comes from (e.g. `3620` travel, `3630` taxi, `1310` sales). If the user specifies multiple, ask for the split amounts (unless the receipt makes it obvious).
-   - **VAT code if applicable** (e.g. `DKI25` for Danish input VAT 25%, `DKU25` for output VAT 25%, `DKI0` for no VAT). `mr accounts list` shows the default VAT code of each account — use it as the suggestion. Skip if the account has no VAT.
+   - **VAT code if applicable** (e.g. `DKI25` for Danish input VAT 25%, `DKU25` for output VAT 25%, `DKI0` for no VAT). `mr accounts list` shows the default VAT code of each account — use it as the suggestion. To check that a code exists, use `mr vat-codes list` (see "VAT codes" below). Skip if the account has no VAT.
 
 4. **Determine amounts.** The bank posting's `bankAmount` is the source of truth (the receipt total should agree — see step 2). If the user hasn't told you the split, ask. Lines must sum to zero:
    - Bank line: `amount` = `bankAmount` verbatim (Danish format: `-100,00`)
@@ -298,7 +298,16 @@ mr accounts list --company <xid>
 mr accounts list --company <xid> --search "husleje"
 ```
 
-Lists the finance accounts (kontoplan): account number, name, default VAT code, group, and placement (`RESULTS`, `ASSETS`, `LIABILITIES`, `DISTRIBUTIONS`). `--search` filters on account number, name, or group name. Use the account number as `accountNumber` in registration lines. There is still no command to list all VAT codes.
+Lists the finance accounts (kontoplan): account number, name, default VAT code, group, and placement (`RESULTS`, `ASSETS`, `LIABILITIES`, `DISTRIBUTIONS`). `--search` filters on account number, name, or group name. Use the account number as `accountNumber` in registration lines.
+
+## VAT codes
+
+```
+mr vat-codes list --company <xid>
+mr vat-codes list --company <xid> --search DKI
+```
+
+Lists the VAT codes (momskoder) of the company: code, Danish name and English name. Examples: `DKI25` is 25% purchase VAT (indgående moms / købsmoms), `DKU25` is 25% sales VAT (udgående moms / salgsmoms). `--search` filters on code or name. Use the code as `vatCode` in registration lines. Do not suggest a VAT code that is not in this list.
 
 ## Fiscal years and booked registrations
 
