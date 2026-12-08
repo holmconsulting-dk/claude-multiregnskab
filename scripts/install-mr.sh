@@ -4,7 +4,7 @@ set -euo pipefail
 BIN_DIR="${CLAUDE_PLUGIN_ROOT}/bin"
 TARGET="${BIN_DIR}/mr"
 REPO="holmconsulting-dk/cli-multiregnskab"
-VERSION="v1.4.0"
+VERSION="v1.5.0"
 EXPECTED="${VERSION#v}"  # compare without a leading 'v'; release builds print e.g. "v1.4.0"
 
 NEEDS_DOWNLOAD=true
