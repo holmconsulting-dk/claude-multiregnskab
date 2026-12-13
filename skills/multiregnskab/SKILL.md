@@ -78,7 +78,7 @@ Key notes:
 mr customers test --company <xid> --name "Acme ApS" --cvr 12345678
 ```
 
-This creates nothing. It returns the server's suggestions (for example an address found from the CVR number) as JSON. Use it to fill in address fields for a business customer before `mr customers create`. Only the fields the server has suggestions for are returned. Always show the suggestions to the user and ask them to confirm before you use them.
+This creates nothing. It returns the server's suggestions (for example an address found from the CVR number) as JSON. Use it to fill in address fields for a business customer before `mr customers create`. Only the fields the server has suggestions for are returned. A field that is `null` means no suggestion. All fields `null` does not prove that the data is correct or that the CVR exists. Always show the result to the user and ask them to confirm before you use it.
 
 ## Invoices
 
@@ -101,6 +101,9 @@ mr products list --company <xid>
 # 4. Find unit of measure codes (if using quantity/price columns)
 mr invoices units-of-measure --lang DA
 
+# 4b. Check that the invoice date is in an open fiscal year
+mr fiscal-years list --company <xid>
+
 # 5. Write the lines file, then create the invoice
 mr invoices create \
   --company <xid> \
@@ -111,7 +114,7 @@ mr invoices create \
   --lines-have-number-and-price
 ```
 
-Invoices are always created in draft mode. `--title` is recommended.
+Invoices are always created in draft mode. `--title` is required: the backend refuses an invoice without a title. The `--date` must be in an open fiscal year.
 
 Lines file (`/tmp/mr-lines.json`):
 
@@ -133,6 +136,8 @@ Rules:
 - `amount` is always required, even when `priceEach × numberOfUnits` equals it
 - With `discountPct`, `amount` is the line amount after discount: `numberOfUnits × priceEach`, reduced by the percentage. `priceEach` stays the price before discount
 - `productTypeXid` is a number, not a string
+- Numbers use a comma as decimal separator: `"1234,50"`. The backend reads `"1234.50"` as 123450. The CLI converts `"2.5"` and JSON numbers to a comma decimal. It rejects ambiguous strings such as `"1.234"`
+- Use `productXid` only when the product has a product type in `mr products list` (column `ProductType`). Otherwise the backend refuses the line
 - Use `--lines-have-number-and-price` when lines have quantity and unit price to show those columns on the printed invoice
 
 **Writing the lines file — follow these steps exactly, in order:**
@@ -165,7 +170,7 @@ mr products product-types --company <xid>
 
 `mr products product-types` gives the `productTypeXid` required on every invoice line — this is NOT the same as the product's own ID from `mr products list`.
 
-`mr products list` shows product ID, name, unit of measure, and price — use it to look up pricing and units, but you still need `product-types` for the `productTypeXid`.
+`mr products list` shows product ID, name, product type, unit of measure, and price — use it to look up pricing and units, but you still need `product-types` for the `productTypeXid`.
 
 ## Bank
 
