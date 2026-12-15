@@ -78,7 +78,7 @@ Key notes:
 mr customers test --company <xid> --name "Acme ApS" --cvr 12345678
 ```
 
-This creates nothing. It returns the server's suggestions (for example an address found from the CVR number) as JSON. Use it to fill in address fields for a business customer before `mr customers create`. Only the fields the server has suggestions for are returned. A field that is `null` means no suggestion. All fields `null` does not prove that the data is correct or that the CVR exists. Always show the result to the user and ask them to confirm before you use it.
+This creates nothing. It returns the server's suggestions as JSON. A field with a value is a suggestion. A field that is `null` means no suggestion. In tests, the call returned `null` for all fields, also for a real CVR number, a wrong zip code and a misspelled name. No test has returned a suggestion. All fields `null` does not confirm that the CVR number or the address exists or is correct. Tell the user that the check gave no suggestions. Do not say that the data is verified. Show any suggestion to the user and ask them to confirm before you use it.
 
 ## Invoices
 
@@ -114,7 +114,7 @@ mr invoices create \
   --lines-have-number-and-price
 ```
 
-Invoices are always created in draft mode. `--title` is required: the backend refuses an invoice without a title. The `--date` must be in an open fiscal year.
+Invoices are always created in draft mode. `--title` is required: the backend refuses an invoice without a title. If the user did not give a title, ask for one. Do not invent a title. The `--date` must be in an open fiscal year.
 
 Lines file (`/tmp/mr-lines.json`):
 
@@ -266,7 +266,7 @@ If `--attach-file` uploaded a file and then the create failed, newer `mr` versio
 ```
 
 - `accountNumber`: string, required
-- `amount`: string, required. Negative = credit (money out of an account), positive = debit (money into an account). Danish format (`-1.250,00`) and international (`-1250.00`) both accepted.
+- `amount`: string, required. Negative = credit (money out of an account), positive = debit (money into an account). Use a comma decimal: `"-1250,00"` or `"-1.250,00"`. The backend reads `"-1250.00"` as -125000. The CLI converts `"1250.50"` and JSON numbers, and rejects ambiguous strings such as `"1.234"`.
 - `vatCode`: string, optional. Only include when the account uses VAT.
 
 ### Manual registration without a bank posting
