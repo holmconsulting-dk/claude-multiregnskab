@@ -183,6 +183,8 @@ mr --verbose bank postings --company <xid> --account <xid> --from 2026-01-01 --t
 
 Always pass `--verbose` when listing postings — it adds the posting ID column, which is required for the `mr registrations create --from-bank-posting <xid>` flow below.
 
+If `bank postings` shows a warning about a bank connection error (for example `EXPIRED` or `REVOKED`), tell the user. The postings can be incomplete, so do not say that the list is complete.
+
 ## Registrations (bookkeeping)
 
 Create suggested bookkeeping registrations, optionally with a receipt attached. Every registration created this way is a *suggestion* — the user must accept it in the Multi-Regnskab web UI before it is posted to the ledger.
@@ -322,7 +324,7 @@ mr registrations list --company <xid> --fiscal-year <xid>
 mr registrations list --company <xid> --fiscal-year <xid> --json
 ```
 
-`mr fiscal-years list` shows the fiscal years, latest first, with ID, start date, end date, and whether the year is closed. The ID is the `--fiscal-year` value. `mr registrations list` shows all **booked** bookkeeping for that year: registration number (bilagsnummer), description, attached file IDs (shown as `[files: ...]`), and the debit/credit lines. Positive amounts are debit, negative are credit. Pending suggestions are not included. For a large year, use `--json` and filter the output instead of reading the full listing.
+`mr fiscal-years list` shows the fiscal years, latest first, with ID, start date, end date, and whether the year is closed. The ID is the `--fiscal-year` value. `mr registrations list` shows all **booked** bookkeeping for that year: registration number (bilagsnummer), description, attached file IDs (shown as `[files: ...]`), and the debit/credit lines. Positive amounts are debit, negative are credit. Pending suggestions are not included. If the server sends them, the opening balance (primo) of each account is listed first under `Opening balances`. Use these for questions about the balance at the start of the year. For a large year, use `--json` and filter the output instead of reading the full listing.
 
 Use these commands to answer questions such as "what did we book on account 3020 this year?". Show the user the lines you found. Do not guess.
 
